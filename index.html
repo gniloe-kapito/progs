@@ -208,6 +208,7 @@
     }
     .warn-badge svg { width: 12px; height: 12px; flex-shrink: 0; }
 
+    .card-actions { display: flex; flex-wrap: wrap; gap: 8px; }
     .dl-btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 6px;
       background: transparent; border: 1px solid var(--border); color: var(--accent);
@@ -576,6 +577,7 @@ const APPS_DATA = [
       { name: "HandBrake",         icon: ic("handbrake.png"),        desc: "Конвертер видео с гибкой настройкой кодеков. Идеален для сжатия и перекодировки видеофайлов.", link: "https://handbrake.fr/rotation.php?file=HandBrake-1.8.2-x86_64-Win_GUI.exe", label: "Скачать" },
       { name: "Plex Media Server", icon: ic("plex_media_server.png"),desc: "Персональный медиасервер: стримь свою коллекцию фильмов, музыки и фото на любые устройства.", link: "https://www.plex.tv/media-server-downloads/", label: "На сайт" },
       { name: "Яндекс Музыка",    icon: ic("yandeks_muzyka.png"),   desc: "Десктопное приложение Яндекс Музыки с офлайн-режимом и синхронизацией плейлистов.", link: "https://music.yandex.ru/download/?autodownload=1", label: "Скачать" },
+      { name: "Яндекс Музыка RS", icon: "https://raw.githubusercontent.com/SpolzerMod/yamusic-rs/main/packaging/icons/256.png", desc: "Облегчённый неофициальный клиент Яндекс Музыки для Windows, Linux и Android. На Windows потребляет около 60 МБ оперативной памяти. Есть поиск, подкасты, тексты песен и эквалайзер.", link: "https://github.com/SpolzerMod/yamusic-rs/releases/latest", label: "Скачать" },
       { name: "SpotX",             icon: ic("spotx.png"),            desc: "Патчер Spotify: блокирует рекламу, снимает ограничения бесплатного аккаунта.", link: "https://github.com/SpotX-Official/SpotX/releases", label: "На сайт" },
       { name: "Dotify",            icon: ic("dotify.png"), desc: "Бесплатный музыкальный плеер с поддержкой YouTube Music, Spotify, Яндекс Музыки и SoundCloud в одном интерфейсе. Без подписок и ограничений.", link: "https://dotify.fun/", label: "На сайт" },
       { name: "Jellyfin",          icon: ic("jellyfin.png"),         desc: "Бесплатный медиасервер с открытым исходным кодом — альтернатива Plex без подписок и слежки. Стримь фильмы, сериалы и музыку на любые устройства.", link: "https://repo.jellyfin.org/?path=/server/windows/latest-stable", label: "На сайт" },
@@ -601,6 +603,10 @@ const APPS_DATA = [
       { name: "Autoruns",                   icon: ic("autoruns.png"),                    desc: "Утилита от Microsoft (Sysinternals): полный контроль над автозагрузкой Windows — видит всё, что запускается при старте системы.", link: "https://download.sysinternals.com/files/Autoruns.zip", label: "Скачать" },
       { name: "UltraISO",                   icon: ic("ultraiso.jpg"),                    desc: "Редактор и монтировщик ISO-образов. Создание, редактирование и запись образов дисков на флешку или CD/DVD.", link: "https://mega.nz/file/Qn0REb5S#D5Ga6rzlf-kNHRHKfWAZklVngXS0qIMywNAe8ljZ6G8", label: "Скачать" },
       { name: "OP AutoClicker",             icon: ic("op_autoclicker.jpg"),              desc: "Простой автокликер мыши с настройкой интервала, количества кликов и горячих клавиш запуска.", link: "https://mega.nz/file/VjUBDLxK#y031_aXBYH81NQttSVn-m7Mvb-GHaLdHbS6UwkP1yPY", label: "Скачать" },
+      { name: "Tele2Drive", icon: "https://raw.githubusercontent.com/dimzfrantic/Tele2Drive/main/assets/icon.png", desc: "Виртуальный диск для Windows, который хранит файлы в Telegram. Появляется в Проводнике как обычный накопитель: файлы можно копировать, перемещать и открывать.", link: "https://github.com/dimzfrantic/Tele2Drive/releases/latest", label: "Скачать", warn: "Бета-версия, нестабильная работа" },
+      { name: "Blur Auto Clicker", icon: "https://raw.githubusercontent.com/Blur009/Blur-AutoClicker/main/src-tauri/icons/icon-deactivated-dark.ico", desc: "Автокликер для мыши и клавиатуры со скоростью до 500 кликов в секунду. Поддерживает горячие клавиши, случайную скорость и клики в выбранной точке экрана.", link: "https://github.com/Blur009/Blur-AutoClicker/releases/latest", label: "Скачать" },
+      { name: "HallJoy", icon: "https://raw.githubusercontent.com/PashOK7/HallJoy/main/src/HallJoyApp/catalog/desktop_icon.png", desc: "Программа для аналоговых магнитных клавиатур: позволяет настроить клавиши так, чтобы они имитировали стики, кнопки и триггеры геймпада. Есть настройка чувствительности и профили.", link: "https://github.com/PashOK7/HallJoy/releases/latest", label: "Скачать", warn: "Лично не проверял" },
+      { name: "MCHOSE HUB", icon: "https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/09/03/76/09037695-891e-85ea-ae33-8eb8e667e3ad/Placeholder.mill/1200x630wa.jpg", desc: "Фирменная программа MCHOSE для настройки совместимых мышей, клавиатур и гарнитур: кнопки, DPI, макросы, подсветка и другие параметры.", link: "https://cdn.mchose.com.cn/MCHOSE_HUB_installer.zip", label: "Скачать" },
       { name: "uBlock Origin",              icon: ic("ublock_origin.png"),               desc: "Лучший блокировщик рекламы и трекеров для браузера. ⚠️️ Совместим только с Firefox и Opera.", link: "https://addons.mozilla.org/ru/firefox/addon/ublock-origin/", label: "На сайт" },
       { name: "Soundpad",                   icon: ic("soundpad.png"),                    desc: "Воспроизводи звуки через микрофон во время игры или звонка. Отличный саундборд для Discord и стримов.", link: "https://www.leppsoft.com/soundpad/en/download/", label: "На сайт" },
       { name: "AIDA64 Extreme",             icon: ic("aida64_extreme.png"),              desc: "Профессиональная диагностика и стресс-тест системы: подробная информация о железе, датчики температур и нагрузок.", link: "https://download.aida64.com/aida64extreme820.exe", label: "Скачать" },
@@ -638,6 +644,7 @@ const APPS_DATA = [
       { name: "Adobe Audition",       icon: ic("adobe_audition.png"),           desc: "Профессиональный аудиоредактор: запись, монтаж, реставрация звука и сведение многодорожечных проектов.", link: "https://d.rutor.info/download/1031839", label: "Скачать", warn: "Файл не проверялся на вирусы — скачивай на свой страх и риск" },
       { name: "Adobe After Effects",  icon: ic("adobe_after_effects.png"),      desc: "Визуальные эффекты, моушн-дизайн и анимация. Стандарт индустрии для VFX и motion graphics.", link: "https://d.rutor.info/download/1008630", label: "Скачать", warn: "Файл не проверялся на вирусы — скачивай на свой страх и риск" },
       { name: "Shutter Encoder",   icon: ic("shutter_encoder.png"),  desc: "Бесплатный конвертер видео и аудио на базе FFmpeg с удобным интерфейсом: пресеты для соцсетей, изменение кодеков, разрешения и битрейта в пару кликов.", link: "https://www.shutterencoder.com/#downloads", label: "На сайт" },
+      { name: "PhotoCraft", icon: "https://raw.githubusercontent.com/storytold/photocraft/main/assets/app-icon/hicolor/256x256/apps/ai.storyteller.photocraft.png", desc: "Небольшой редактор изображений с интерфейсом в стиле Photoshop. Есть Portable-версия: запускается без установки и подойдёт для обрезки и простой обработки фотографий.", link: "https://github.com/storytold/photocraft/releases/latest", label: "Скачать" },
       { name: "Мемный пак для монтажа", icon: ic("meme_pack.png"),                            desc: "Пак мемных звуков, переходов и прочего добра для монтажа: всё самое нужное в одном архиве.", link: "https://drive.google.com/file/d/1CcQFk_sFpnMaZJxzJGlMBjHR0KDXRWLP/view", label: "Скачать" },
     ]
   },
@@ -682,6 +689,12 @@ const APPS_DATA = [
       { name: "MCA Selector",               icon: ic("mca_selector1.ico"),            desc: "Инструмент для редактирования мира Minecraft на уровне чанков: удаление, экспорт и фильтрация регионов карты.", link: "https://github.com/Querz/mcaselector/releases", label: "На сайт" },
       { name: "Cheat Engine",               icon: ic("cheat_engine.png"),            desc: "Мощный инструмент для редактирования памяти игр: поиск и изменение значений (здоровье, деньги, скорость) в однопользовательских играх.", link: "https://www.cheatengine.org/", label: "На сайт" },
       { name: "FPS Monitor",                icon: ic("fps_monitor.png"),             desc: "Игровой оверлей для мониторинга производительности в реальном времени: FPS, температуры CPU и GPU, загрузка, тактовые частоты и задержки прямо поверх игры.", link: "https://fpsmon.com/bin/fpsmon.exe", label: "Скачать" },
+      { name: "Americas Launcher", icon: "https://raw.githubusercontent.com/isaac-btw/AmericasLauncher/main/src/AmericasLauncher/assets/americas-logo.ico", desc: "Лаунчер для GTA 6, который помогает устанавливать и запускать Recomp-раннеры. Позволяет обновлять сборки, выбирать раннер и настраивать параметры игры.", link: "https://github.com/isaac-btw/AmericasLauncher/releases/latest", label: "Скачать" },
+      { name: "Dota 2 Mods", icon: "https://raw.githubusercontent.com/h6rd/Dota2PornFxWeb/main/assets/logo.png", desc: "Скинченджер для Dota 2 с готовыми модификациями: можно менять внешний вид героев, предметов и других элементов игры.", buttons: [
+        { label: "Открыть веб-версию", link: "https://h6rd.github.io/Dota2PornFxWeb/" },
+        { label: "Скачать программу", link: "https://github.com/dota2modmanager/dota2-mod-manager/releases/latest" }
+      ] },
+      { name: "Dota 2 Minify", icon: "https://raw.githubusercontent.com/Egezenn/dota2-minify/main/Minify/bin/images/logo.png", desc: "Оптимизатор Dota 2 с настройкой визуальных эффектов. Позволяет упрощать или отключать отдельные эффекты и элементы игры, чтобы снизить нагрузку на компьютер.", link: "https://github.com/Egezenn/dota2-minify/releases/latest", label: "Скачать" },
     ]
   },
   {
@@ -780,18 +793,30 @@ function buildUI() {
         ? `<img class="app-icon" src="${app.icon}" alt="${app.name}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><div class="app-icon-fallback" style="display:none">${app.name[0]}</div>`
         : `<div class="app-icon-fallback">${app.name[0]}</div>`;
 
-      const warnHTML  = app.warn ? `<span class="warn-badge">${ICON_WARN}${app.warn}</span>` : '';
-      const btnIcon   = app.label === 'Скачать' ? ICON_DL : ICON_EXT;
+      const warnHTML = app.warn ? `<span class="warn-badge">${ICON_WARN}${app.warn}</span>` : '';
+      const buttons = Array.isArray(app.buttons) && app.buttons.length
+        ? app.buttons
+        : [{ link: app.link, label: app.label }];
+      const buttonsHTML = buttons.map((btn, index) => {
+        const btnIcon = btn.label && btn.label.toLowerCase().includes('скач') ? ICON_DL : ICON_EXT;
+        return `<a class="dl-btn" data-button-index="${index}" href="${btn.link}" target="_blank" rel="noopener">${btnIcon} ${btn.label}</a>`;
+      }).join('');
 
       card.innerHTML = `
         <div class="card-head">${iconHTML}<span class="app-name">${app.name}</span></div>
         <p class="card-desc">${app.desc}</p>
         ${warnHTML}
-        <a class="dl-btn" href="${app.link}" target="_blank" rel="noopener">${btnIcon} ${app.label}</a>
+        <div class="card-actions">${buttonsHTML}</div>
       `;
 
-      card.querySelector('.dl-btn').addEventListener('click', function(e) {
-        if (isTG) { e.preventDefault(); openLink(app.link); }
+      card.querySelectorAll('.dl-btn').forEach(button => {
+        button.addEventListener('click', function(e) {
+          if (isTG) {
+            e.preventDefault();
+            const index = Number(button.dataset.buttonIndex);
+            openLink(buttons[index].link);
+          }
+        });
       });
 
       grid.appendChild(card);
