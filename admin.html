@@ -1,0 +1,77 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://apphub-stats.danvox123hyu.workers.dev; form-action 'none'; base-uri 'none'"><title>AppHub · Статистика</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:32px 4%;max-width:1180px;background:#f3f5fa;color:#172541;font:15px system-ui}header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}strong{font-size:23px;letter-spacing:-1px}strong span{color:#5360da}small,p{color:#5d6b83;font-size:13px;line-height:1.55}h1{font-size:28px;margin:26px 0 16px}button,input,select{font:inherit;border:1px solid #dfe3ef;background:white;color:inherit;border-radius:10px;padding:9px;cursor:pointer}button:hover,button.on{color:white;background:#4654c7}section,article{background:white;border:1px solid #e3e7f2;border-radius:17px;padding:20px;min-width:0}section{margin-top:16px}#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:10px}b{display:block;font-size:30px;margin-top:8px;font-variant-numeric:tabular-nums}article:nth-child(4){background:#303e98;color:white}article:nth-child(4) small{color:white}h2{font-size:18px;margin:0}#chart{display:flex;gap:3px;height:176px;margin:18px 0 10px;align-items:end}#chart button{flex:1;padding:0;min-width:0;background:#e7eafe;border:0;border-radius:5px;height:100%;display:flex;flex-direction:column;justify-content:end;align-items:stretch;color:#56607b;font-size:11px}#chart i{background:#828bf1;border-radius:4px 4px 0 0}#chart span{background:white;padding-top:6px}#chart button:is(:hover,.on) i{background:#3442b3}#chart button.on span{color:#313dad;font-weight:bold}table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:right;padding:12px 3px;border-bottom:1px solid #edf0f7}th:first-child,td:first-child{text-align:left;width:53%}td div{height:4px;border-radius:3px;background:#36b7a3;margin-top:6px}th{font-size:12px;color:#66738b} @media(max-width:600px){body{padding:18px 10px}section,article{padding:12px}#cards{grid-template-columns:repeat(2,1fr)}#chart{gap:1px}#chart button:nth-child(even):not(.on) span{color:transparent}th{font-size:11px}h1{font-size:23px}}
+[hidden]{display:none!important}
+#login{max-width:390px;margin:12vh auto 0;background:white;border:1px solid #e3e7f2;border-radius:20px;padding:30px;box-shadow:0 12px 50px #2635720a}
+#login label{display:block;margin:18px 0;font-weight:500}
+#login input,#login button{display:block;width:100%;margin-top:7px;padding:12px;cursor:text}
+#login button{cursor:pointer;background:#3948b8;color:white;font-weight:600}
+#login button:disabled{opacity:.6}
+#error{color:#ae2936}
+</style>
+<form id="login" method="post">
+<strong>App<span>Hub</span></strong>
+<h1>Вход в статистику</h1>
+<label>Логин<input id="user" autocomplete="username" autocapitalize="none" required></label>
+<label>Пароль<input id="pass" type="password" autocomplete="current-password" required></label>
+<p id="error" role="alert"></p>
+<button id="submit" type="submit">Войти</button>
+</form>
+<main id="report" hidden>
+<header><strong>App<span>Hub</span> / Статистика</strong><small>Москва · UTC+3</small><button id="logout">Выйти</button></header>
+<h1 id="period">Загрузка…</h1>
+<nav><input aria-label="Месяц" type="month" id="month"><div><button id="now">Сегодня</button> <button id="all">Весь месяц</button> <button id="refresh" aria-label="Обновить">↻</button></div></nav><p id="status"></p>
+<div id="cards"></div>
+<section><div class="row"><h2>По дням</h2><select id="metric" aria-label="Показатель"></select></div><div id="chart"></div><small>Нажми на день, чтобы увидеть программы за эту дату. «Весь месяц» вернёт общий отчёт.</small></section>
+<section><div class="row"><h2>Программы</h2><input placeholder="Найти программу" id="search" aria-label="Поиск"></div>
+<table><thead><tr><th>Название</th><th>«Скачать»</th><th>Другие ссылки</th></tr></thead><tbody id="list"></tbody></table><p id="empty"></p></section>
+<p>«Скачать» означает нажатие кнопки. Завершение загрузки на внешнем сайте не видно. Другие ссылки ведут на сайт программы или в веб-версию.</p>
+<p>Браузеры считаются приблизительно по случайному коду в локальном хранилище, который обновляется каждый месяц. Новый визит начинается при открытии после 30 минут бездействия или в новый день. Блокировщики могут занижать показатели.</p>
+</main><script>
+const $=id=>document.getElementById(id), labels=['Браузеры ≈','Визиты','Просмотры','Клики «Скачать»','Другие ссылки'],keys=['users','visit','view','download','link']
+let data,day='',seq=0
+labels.forEach((s,i)=>$('metric').add(new Option(s,i)))
+$('metric').value='1'
+function stats(d){
+ const a=[d?data.users.find(u=>u.day===d)?.n||0:data.total,0,0,0,0]
+ for(const r of data.rows)if(!d||r.day===d)a[keys.indexOf(r.kind)]+=r.n
+ return a
+}
+function draw(){
+ if(!data)return
+ const m=data.month
+ $('period').textContent=new Date((day||m+'-01')+'T12:00Z').toLocaleDateString('ru',{month:'long',year:'numeric',day:day?'numeric':undefined,timeZone:'UTC'})
+ $('all').className=day?'':'on'
+ $('now').className=day===data.today?'on':''
+ $('cards').innerHTML=stats(day).map((v,i)=>'<article><small>'+labels[i]+'</small><b>'+v.toLocaleString('ru')+'</b></article>').join('')
+ const ds=Array.from({length:new Date(Date.UTC(+m.slice(0,4),+m.slice(5),0)).getUTCDate()},(_,i)=>m+'-'+String(i+1).padStart(2,'0'))
+ const vs=ds.map(d=>stats(d)[$('metric').value]),max=Math.max(1,...vs)
+ $('chart').replaceChildren()
+ ds.forEach((d,i)=>{const b=document.createElement('button');b.title=d+' · '+vs[i];b.className=d===day?'on':'';b.disabled=d>data.today;b.innerHTML='<i style="height:'+(vs[i]?Math.max(1,85*vs[i]/max):0)+'%"></i><span>'+(i+1)+'</span>';b.onclick=()=>{day=d;draw()};$('chart').append(b)})
+ const apps=new Map()
+ for(const r of data.rows)if(r.app&&(!day||day===r.day)&&r.app.toLowerCase().includes($('search').value.toLowerCase())){if(!apps.has(r.app))apps.set(r.app,[0,0]);apps.get(r.app)[r.kind==='download'?0:1]+=r.n}
+ $('list').replaceChildren()
+ const sorted=[...apps].sort((a,b)=>b[1][0]-a[1][0]||b[1][1]-a[1][1])
+ for(const [name,[a,b]] of sorted){const tr=$('list').insertRow(),cell=tr.insertCell();cell.textContent=name;const bar=document.createElement('div');bar.style.width=100*a/Math.max(1,sorted[0][1][0])+'%';cell.append(bar);tr.insertCell().textContent=a;tr.insertCell().textContent=b}
+ $('empty').textContent=apps.size?'':$('search').value?'Совпадений нет':'За этот период кликов пока нет.'
+}
+let auth=''
+$('login').onsubmit=async e=>{
+ e.preventDefault()
+ $('submit').disabled=true
+ $('error').textContent=''
+ try{
+  auth='Basic '+btoa($('user').value.trim()+':'+$('pass').value)
+  $('pass').value=''
+  await load()
+ }catch{ $('error').textContent='Проверь логин и пароль.' }
+ finally{ $('submit').disabled=false }
+}
+$('logout').onclick=()=>{auth='';location.reload()}
+window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
+async function load(m='',d=''){
+ const id=++seq;$('status').textContent='Обновление…'
+ try{const res=await fetch('https://apphub-stats.danvox123hyu.workers.dev/data?m='+encodeURIComponent(m),{headers:{Authorization:auth},credentials:'omit',cache:'no-store',redirect:'error'});if(res.status===401){auth='';$('error').textContent='Неверный логин или пароль.';$('report').hidden=true;$('login').hidden=false;return}if(!res.ok)throw Error();const v=await res.json();if(id!==seq)return;$('login').hidden=true;$('report').hidden=false;data=v;day=d==='now'?v.today:d;$('month').value=v.month;$('month').max=v.today.slice(0,7);$('status').textContent='';draw()}catch{$('error').textContent='Не удалось подключиться к серверу.';$('status').textContent='Не удалось обновить отчёт. Перезагрузи страницу.'}
+}
+$('month').onchange=()=>load($('month').value);$('now').onclick=()=>load('','now');$('all').onclick=()=>load($('month').value);$('refresh').onclick=()=>load($('month').value,day);$('metric').onchange=$('search').oninput=draw;
+</script></html>
