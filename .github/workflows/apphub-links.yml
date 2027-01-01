@@ -60,7 +60,7 @@ jobs:
           payload=json.dumps(dict(items=items,state=state),ensure_ascii=False).encode()
           for attempt in range(3):
               try:
-                  request=Request(target,data=payload,headers={'Authorization':'Bearer '+token,'Content-Type':'application/json'})
+                  request=Request(target,data=payload,headers={'Authorization':'Bearer '+token,'Content-Type':'application/json','User-Agent':'AppHub-Report/1.0'})
                   with urlopen(request,timeout=15) as result:
                       print('Dashboard report saved',result.status,len(items))
                   break
