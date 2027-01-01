@@ -1,0 +1,27 @@
+name: AppHub links
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '37 5 * * *'
+  push:
+    paths: ['tools/apphub_links.py']
+permissions:
+  contents: write
+concurrency: apphub-links
+jobs:
+  links:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check catalog and refresh verified downloads
+        run: python3 tools/apphub_links.py
+      - name: Publish verified updates
+        run: |
+          if ! git diff --quiet -- index.html; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -- index.html
+            git commit -m "Update verified AppHub download links"
+            git push origin HEAD:main
+          fi
