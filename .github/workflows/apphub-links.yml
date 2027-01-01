@@ -7,6 +7,7 @@ on:
     paths: ['tools/apphub_links.py']
 permissions:
   contents: write
+  pages: write
 concurrency: apphub-links
 jobs:
   links:
@@ -17,6 +18,8 @@ jobs:
       - name: Check catalog and refresh verified downloads
         run: python3 tools/apphub_links.py
       - name: Publish verified updates
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           if ! git diff --quiet -- index.html; then
             git config user.name "github-actions[bot]"
@@ -24,4 +27,5 @@ jobs:
             git add -- index.html
             git commit -m "Update verified AppHub download links"
             git push origin HEAD:main
+            gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
           fi
