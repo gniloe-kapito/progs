@@ -93,6 +93,26 @@ def check(pair):
         except Exception as e: reason='TLS' if 'CERTIFICATE_VERIFY_FAILED' in str(e) else type(e).__name__
     return f'#{i} {urlsplit(url).hostname} — {reason}'
 
+def report_rows(errors, reasons):
+    def records(text):
+        rows=[]
+        for block in re.split(r'\bname:\s*"',text)[1:]:
+            name=block.split('"',1)[0]
+            urls=re.findall(r'link:\s*"(https://[^"]+)"',block)
+            for url in urls:
+                label=name
+                if len(urls)>1:
+                    label+=' · '+('Веб-версия' if '.github.io/' in url else 'Программа')
+                rows.append((name,label,url))
+        return rows
+    old=records(original)
+    new=records(catalog)
+    assert len(old)==len(new)==len(errors)
+    return [dict(name=label,old=old[i][2],url=url,auto=name in repos or name in sites or name=='Node.js v25',
+                 error=errors[i].split()[-1] if errors[i] else '',reason=reasons.get(name,''))
+            for i,(name,label,url) in enumerate(new)]
+
+reasons={}
 report=['## Проверка ссылок AppHub']
 with cf.ThreadPoolExecutor(6) as pool:
     for name,new,err in pool.map(update,[*repos,*sites,'Node.js v25']):
@@ -101,13 +121,17 @@ with cf.ThreadPoolExecutor(6) as pool:
             if catalog.count('"'+old+'"')!=1: raise ValueError(name)
             catalog=catalog.replace('"'+old+'"','"'+new+'"')
             report.append(f'- Обновлено — {name} → {new}')
-        elif err: report.append(f'- Проверь релиз {name} ({err})')
+        elif err:
+            reasons[name]=err
+            report.append(f'- Проверь релиз {name} ({err})')
     links=re.findall(r'link:\s*"(https://[^"]+)"',catalog)
     if not links: raise ValueError('empty catalog')
     report.append(f'### Проверено ссылок — {len(links)}')
     names={url:name for name,url in addresses.items()}
     report.append('Отказ в доступе (403) может быть ограничением для роботов. Проверь такие ссылки в браузере.')
-    problems=[s for s in pool.map(check,enumerate(links,1)) if s]
+    errors=list(pool.map(check,enumerate(links,1)))
+    problems=[s for s in errors if s]
+    Path('checks.json').write_text(json.dumps(report_rows(errors,reasons),ensure_ascii=False),encoding='utf8')
     report.extend('- '+p for p in problems)
     report.append(f'Требуют проверки — {len(problems)}')
 if catalog!=original:
