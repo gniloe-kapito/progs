@@ -69,6 +69,34 @@ header small{display:none}
  #search{width:100%}
 #chart span{font-size:9px}
 }
+#tabs{justify-content:flex-start;margin:22px 0}
+#history h1{margin:0}
+#history select{max-width:100%}
+#counts{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:20px 0}
+#counts button{border-radius:14px;text-align:left;background:var(--card);padding:16px;line-height:1.35;color:var(--muted)}
+#counts button.on,#counts button:hover{border-color:var(--accent);background:#222946;color:var(--text)}
+#counts b{color:var(--text);font-size:26px}
+#counts button:nth-child(2) b,.good{color:var(--mint)}
+#counts button:last-child b,.issue{color:#ffbd75}
+#history details{border-top:1px solid var(--border);padding:14px 0}
+#history summary{cursor:pointer;display:grid;grid-template-columns:2fr 1.6fr 1fr auto;align-items:center;gap:12px;font-size:14px;font-weight:600;overflow-wrap:anywhere}
+#history summary::after{content:'＋';color:#aab4fd}
+#history details[open] summary::after{content:'−'}
+#history details[open] summary{margin-bottom:14px}
+#history a{color:#acb7ff;overflow-wrap:anywhere}
+#history details p{margin:7px 0}
+#history input{max-width:100%}
+#history input[type=date]{background:var(--card);cursor:pointer}
+#entries{margin-top:16px}
+#checksMsg{min-height:1.5em}
+@media(max-width:700px){
+ #counts{grid-template-columns:repeat(2,1fr)}
+ #counts button{padding:10px;font-size:13px}
+ #history summary{grid-template-columns:1fr auto auto;gap:5px;font-size:13px}
+ #history summary small{grid-row:2;grid-column:1/4}
+ #history summary::after{grid-column:3;grid-row:1}
+ #history input[type=search]{width:100%}
+}
 </style>
 <form id="login" method="post">
 <strong>App<span>Hub</span></strong>
@@ -80,12 +108,28 @@ header small{display:none}
 </form>
 <main id="report" hidden>
 <header><strong>App<span>Hub</span> <small>Статистика</small></strong><button id="logout">Выйти</button></header>
+<nav id="tabs"><button class="on" id="trafficTab">Посещаемость</button><button id="checksTab">Проверка ссылок</button></nav>
+<div id="traffic">
 <h1 id="period">Загрузка…</h1>
 <nav><input aria-label="Месяц" type="month" id="month"><div><button id="now">Сегодня</button> <button id="all">Весь месяц</button> <button id="refresh" aria-label="Обновить">↻</button></div></nav><p id="status"></p>
 <div id="cards"></div>
 <section><div class="row"><h2>По дням</h2><select id="metric" aria-label="Показатель"></select></div><div id="chart"></div></section>
 <section><div class="row"><h2>Программы</h2><input placeholder="Найти программу" id="search" aria-label="Поиск"></div>
 <table><thead><tr><th>Название</th><th>«Скачать»</th><th>Другие ссылки</th></tr></thead><tbody id="list"></tbody></table><p id="empty"></p></section>
+</div>
+<div id="history" hidden>
+<div class="row"><h1>Проверка ссылок</h1><button id="reloadChecks">Обновить</button></div>
+<section>
+<div class="row">
+<label>Дата <input type="date" id="checkDate"></label>
+<select id="run" aria-label="Проверка по дате и времени"></select>
+</div>
+<p id="checksMsg" role="status"></p>
+<div id="counts"></div>
+<div class="row"><h2 id="found">Ссылки</h2><input type="search" id="linkQuery" placeholder="Программа или домен" aria-label="Поиск по ссылкам"></div>
+<div id="entries"></div>
+</section>
+</div>
 </main><script>
 const $=id=>document.getElementById(id), labels=['Браузеры ≈','Визиты','Просмотры','Клики «Скачать»','Другие ссылки'],keys=['users','visit','view','download','link']
 let data,day='',seq=0
@@ -135,4 +179,90 @@ async function load(m='',d=''){
 if(!res.ok)throw Error();const v=await res.json();if(id!==seq)return;$('login').hidden=true;$('report').hidden=false;data=v;day=d==='now'?v.today:d;$('month').value=v.month;$('month').max=v.today.slice(0,7);$('status').textContent='';draw()}catch{$('error').textContent='Не удалось подключиться к серверу.';$('status').textContent='Не удалось обновить отчёт. Перезагрузи страницу.'}
 }
 $('month').onchange=()=>load($('month').value);$('now').onclick=()=>load('','now');$('all').onclick=()=>load($('month').value);$('refresh').onclick=()=>load($('month').value,day);$('metric').onchange=$('search').oninput=draw;
+const historyApi='https://apphub-stats.danvox123hyu.workers.dev/checks'
+let runs=[],rows=[],filter=0,generation=0
+const when=r=>new Date(r.stamp+10800000).toISOString()
+const dateOf=r=>when(r).slice(0,10)
+const titleOf=r=>dateOf(r).split('-').reverse().join('.')+' · '+when(r).slice(11,19)
+const changed=r=>r.url!==r.old, issue=r=>!!(r.error||r.reason)
+const filters=[()=>true,changed,r=>!changed(r),issue]
+const tags=['Всего','Обновлены','Без изменений','Есть проблемы']
+const explanation={'403':'Сайт отклонил автоматический запрос. Проверь вручную.','404':'Страница не найдена.','429':'Сайт ограничил частоту запросов.',TLS:'Не удалось проверить сертификат сайта.',redirect:'Перенаправление на HTTP.',URLError:'Не удалось подключиться к сайту.',TimeoutError:'Истекло время ожидания.'}
+const reasons={'ambiguous or missing':'Не найден единственный подходящий файл.','domain changed':'Изменился домен загрузки.','older version':'Предложенная версия старее текущей.',publish_failed:'Не удалось сохранить новый адрес в GitHub.',HTTPError:'Источник не дал проверить версию.',ValueError:'Не удалось подтвердить сборку.'}
+const outcomes={ok:'Проверка завершена',recovered:'Отчёт восстановлен из GitHub после сбоя отправки',failed:'Проверка прервалась до получения отчёта',publish_failed:'Не удалось опубликовать изменения',build_failed:'Изменения записаны в GitHub, но обновление сайта не подтверждено'}
+function node(tag,text,cls=''){
+ const e=document.createElement(tag);e.className=cls;e.textContent=text;return e
+}
+function address(label,url){
+ const p=node('p',label+'  '),a=node('a',url)
+ if(/^https:\/\//i.test(url)){a.href=url;a.target='_blank';a.rel='noopener noreferrer'}
+ p.append(a);return p
+}
+function showLinks(){
+ const query=$('linkQuery').value.trim().toLowerCase()
+ const items=rows.filter(r=>filters[filter](r)&&[r.name,r.url,r.old].some(s=>s.toLowerCase().includes(query)))
+ $('found').textContent=tags[filter]+' · '+items.length
+ $('entries').replaceChildren()
+ if(!items.length){$('entries').append(node('p',query?'Нет совпадений':'В этой группе нет ссылок'));return}
+ for(const r of items){
+  const block=document.createElement('details'),head=document.createElement('summary')
+  head.append(node('span',r.name),node('small',r.auto?'Версия и доступность':'Только доступность'),node('span',issue(r)?'Проверить':changed(r)?'Обновлена':'Без изменений',issue(r)?'issue':changed(r)?'good':''))
+  block.append(head)
+  if(r.error)block.append(node('p',explanation[r.error]||'Ошибка проверки · '+r.error,'issue'))
+  if(r.reason)block.append(node('p',reasons[r.reason]||'Не удалось проверить новую версию.','issue'))
+  if(changed(r))block.append(address('Было',r.old),address('Стало',r.url))
+  else block.append(address('Без изменений',r.url))
+  if(r.candidate)block.append(address('Не опубликовано',r.candidate))
+  if(!r.error)block.append(node('p',r.candidate?'Предложенная ссылка ответила.':'Ссылка ответила.','good'))
+  $('entries').append(block)
+ }
+}
+async function readChecks(path){
+ const response=await fetch(historyApi+path,{headers:{Authorization:auth},credentials:'omit',cache:'no-store',redirect:'error'})
+ if(response.status===401){auth='';$('report').hidden=true;$('login').hidden=false}
+ if(!response.ok)throw Error()
+ return response.json()
+}
+async function openChecks(reload=false){
+ const seq=++generation
+ $('checksMsg').textContent='Загрузка отчёта…'
+ $('counts').replaceChildren();$('entries').replaceChildren();$('found').textContent='Ссылки';rows=[]
+ try{
+  if(reload){
+   const list=await readChecks('')
+   if(seq!==generation)return
+   runs=list
+   $('run').replaceChildren()
+   for(const r of runs)$('run').add(new Option(titleOf(r),r.id))
+   if(!runs.length){$('checksMsg').textContent='Проверок пока нет';return}
+   $('checkDate').min=dateOf(runs[runs.length-1]);$('checkDate').max=dateOf(runs[0])
+  }
+  const run=runs.find(r=>r.id===$('run').value)
+  if(!run){$('checksMsg').textContent='В этот день проверок не было';return}
+  $('checkDate').value=dateOf(run)
+  const result=await readChecks('?id='+encodeURIComponent(run.id))
+  if(seq!==generation)return
+  rows=result.sort((a,b)=>Number(issue(b))-Number(issue(a))||Number(changed(b))-Number(changed(a))||a.name.localeCompare(b.name,'ru'))
+  $('checksMsg').textContent=(outcomes[run.state]||'Завершено')+' · '+rows.filter(r=>r.auto).length+' с проверкой версии'
+  filter=0;$('linkQuery').value=''
+  tags.forEach((text,i)=>{
+   const button=node('button',text,i===0?'on':'')
+   button.append(node('b',String(rows.filter(filters[i]).length)))
+   button.onclick=()=>{filter=i;for(const b of $('counts').children)b.classList.toggle('on',b===button);showLinks()}
+   $('counts').append(button)
+  })
+  showLinks()
+ }catch{if(seq===generation)$('checksMsg').textContent='Отчёт не загрузился. Нажми «Обновить».'}
+}
+function switchTab(checks){
+ $('history').hidden=!checks;$('traffic').hidden=checks
+ $('trafficTab').classList.toggle('on',!checks);$('checksTab').classList.toggle('on',checks)
+ if(checks&&!runs.length)openChecks(true)
+}
+$('checksTab').onclick=()=>switchTab(true)
+$('trafficTab').onclick=()=>switchTab(false)
+$('linkQuery').oninput=showLinks
+$('run').onchange=()=>openChecks()
+$('reloadChecks').onclick=()=>openChecks(true)
+$('checkDate').onchange=()=>{const r=runs.find(r=>dateOf(r)===$('checkDate').value);$('run').value=r?.id||'';openChecks()}
 </script></html>
