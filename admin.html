@@ -1,13 +1,74 @@
-<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://apphub-stats.danvox123hyu.workers.dev; form-action 'none'; base-uri 'none'"><title>AppHub · Статистика</title>
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://apphub-stats.danvox123hyu.workers.dev; form-action 'none'; base-uri 'none'"><title>AppHub · Статистика</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Syne:wght@800&family=Manrope:wght@400;500;600;700&display=swap">
 <style>
-*{box-sizing:border-box}body{margin:0 auto;padding:32px 4%;max-width:1180px;background:#f3f5fa;color:#172541;font:15px system-ui}header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}strong{font-size:23px;letter-spacing:-1px}strong span{color:#5360da}small,p{color:#5d6b83;font-size:13px;line-height:1.55}h1{font-size:28px;margin:26px 0 16px}button,input,select{font:inherit;border:1px solid #dfe3ef;background:white;color:inherit;border-radius:10px;padding:9px;cursor:pointer}button:hover,button.on{color:white;background:#4654c7}section,article{background:white;border:1px solid #e3e7f2;border-radius:17px;padding:20px;min-width:0}section{margin-top:16px}#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:10px}b{display:block;font-size:30px;margin-top:8px;font-variant-numeric:tabular-nums}article:nth-child(4){background:#303e98;color:white}article:nth-child(4) small{color:white}h2{font-size:18px;margin:0}#chart{display:flex;gap:3px;height:176px;margin:18px 0 10px;align-items:end}#chart button{flex:1;padding:0;min-width:0;background:#e7eafe;border:0;border-radius:5px;height:100%;display:flex;flex-direction:column;justify-content:end;align-items:stretch;color:#56607b;font-size:11px}#chart i{background:#828bf1;border-radius:4px 4px 0 0}#chart span{background:white;padding-top:6px}#chart button:is(:hover,.on) i{background:#3442b3}#chart button.on span{color:#313dad;font-weight:bold}table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:right;padding:12px 3px;border-bottom:1px solid #edf0f7}th:first-child,td:first-child{text-align:left;width:53%}td div{height:4px;border-radius:3px;background:#36b7a3;margin-top:6px}th{font-size:12px;color:#66738b} @media(max-width:600px){body{padding:18px 10px}section,article{padding:12px}#cards{grid-template-columns:repeat(2,1fr)}#chart{gap:1px}#chart button:nth-child(even):not(.on) span{color:transparent}th{font-size:11px}h1{font-size:23px}}
+:root{color-scheme:dark;--bg:#0d0f14;--surface:#13161e;--card:#1a1e29;--border:#252a38;--accent:#5b6eff;--mint:#00d4aa;--text:#e8ecf5;--muted:#a1aac3}
+
+*{box-sizing:border-box}
+body{margin:0 auto;padding:32px 4%;max-width:1180px;min-height:100vh;background:radial-gradient(ellipse 75% 420px at 50% 0,rgba(91,110,255,.14),transparent),var(--bg);color:var(--text);font:15px Manrope,system-ui}
+header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+strong{font-size:23px;letter-spacing:-1px}
+strong span{color:var(--accent)}
+strong{font:800 21px Syne,system-ui}
+header{border-bottom:1px solid var(--border);padding-bottom:18px}
+small,p{color:var(--muted);font-size:13px;line-height:1.55}
+h1{font-size:28px;margin:26px 0 16px}
+button,input,select{font:inherit;border:1px solid var(--border);background:var(--surface);color:inherit;border-radius:10px;padding:9px;cursor:pointer}
+button:hover,button.on{color:var(--text);background:#4658d8}
+section,article{background:var(--surface);border:1px solid var(--border);border-radius:17px;padding:20px;min-width:0}
+section{margin-top:16px}
+#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:10px}
+b{display:block;font-size:30px;margin-top:8px;font-variant-numeric:tabular-nums}
+article:nth-child(4){background:linear-gradient(125deg,#203b40,#162831);border-color:#23554e;color:var(--mint)}
+article:nth-child(4) small{color:var(--text)}
+h2{font-size:18px;margin:0}
+#chart{display:flex;gap:3px;height:176px;margin:18px 0 10px;align-items:end}
+#chart button{flex:1;padding:0;min-width:0;background:#1c2131;border:0;border-radius:5px;height:100%;display:flex;flex-direction:column;justify-content:end;align-items:stretch;color:var(--muted);font-size:11px}
+#chart i{background:linear-gradient(#8996ff,var(--accent));border-radius:4px 4px 0 0}
+#chart span{background:var(--surface);padding-top:6px}
+#chart button:is(:hover,.on) i{background:var(--mint)}
+#chart button.on span{color:var(--mint);font-weight:bold}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:right;padding:12px 3px;border-bottom:1px solid var(--border)}
+th:first-child,td:first-child{text-align:left;width:53%}
+td div{height:4px;border-radius:3px;background:var(--mint);margin-top:6px}
+th{font-size:12px;color:var(--muted)} @media(max-width:600px){body{padding:18px 10px}
+section,article{padding:12px}
+#cards{grid-template-columns:repeat(2,1fr)}
+#chart{gap:1px}
+#chart button:nth-child(even):not(.on) span{color:transparent}
+th{font-size:11px}
+h1{font-size:23px}}
 [hidden]{display:none!important}
-#login{max-width:390px;margin:12vh auto 0;background:white;border:1px solid #e3e7f2;border-radius:20px;padding:30px;box-shadow:0 12px 50px #2635720a}
+#login{max-width:390px;margin:12vh auto 0;background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:30px;box-shadow:0 12px 50px #0004}
 #login label{display:block;margin:18px 0;font-weight:500}
 #login input,#login button{display:block;width:100%;margin-top:7px;padding:12px;cursor:text}
-#login button{cursor:pointer;background:#3948b8;color:white;font-weight:600}
+#login button{cursor:pointer;background:#485ae0;color:var(--text);font-weight:600}
 #login button:disabled{opacity:.6}
-#error{color:#ae2936}
+#error{color:#ff939f}
+article{background:var(--card)}
+button,input,select{font-weight:600;font-size:14px}
+button,input[type=month],select,#search{border-radius:999px;padding:10px 15px}
+input{cursor:text}
+input::placeholder{color:var(--muted)}
+:focus-visible{outline:2px solid #91a1ff;outline-offset:2px}
+#login input,#search,select{background:var(--bg)}
+#login button:hover{background:#5165ea}
+#chart button:disabled{opacity:.42;cursor:default}
+#chart button.on{box-shadow:inset 0 0 0 1px var(--mint)}
+#period::first-letter{text-transform:uppercase}
+#status:empty{margin:16px 0}
+#empty:empty{display:none}
+tbody tr:hover{background:var(--card)}
+td{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+@media(max-width:600px){
+ strong{font-size:17px}
+header small{display:none}
+ article:last-child{grid-column:span 2}
+ nav div{display:flex;gap:5px}
+ button,select{padding:9px 12px}
+ #search{width:100%}
+#chart span{font-size:9px}
+}
 </style>
 <form id="login" method="post">
 <strong>App<span>Hub</span></strong>
@@ -18,15 +79,13 @@
 <button id="submit" type="submit">Войти</button>
 </form>
 <main id="report" hidden>
-<header><strong>App<span>Hub</span> / Статистика</strong><small>Москва · UTC+3</small><button id="logout">Выйти</button></header>
+<header><strong>App<span>Hub</span> <small>Статистика</small></strong><button id="logout">Выйти</button></header>
 <h1 id="period">Загрузка…</h1>
 <nav><input aria-label="Месяц" type="month" id="month"><div><button id="now">Сегодня</button> <button id="all">Весь месяц</button> <button id="refresh" aria-label="Обновить">↻</button></div></nav><p id="status"></p>
 <div id="cards"></div>
-<section><div class="row"><h2>По дням</h2><select id="metric" aria-label="Показатель"></select></div><div id="chart"></div><small>Нажми на день, чтобы увидеть программы за эту дату. «Весь месяц» вернёт общий отчёт.</small></section>
+<section><div class="row"><h2>По дням</h2><select id="metric" aria-label="Показатель"></select></div><div id="chart"></div></section>
 <section><div class="row"><h2>Программы</h2><input placeholder="Найти программу" id="search" aria-label="Поиск"></div>
 <table><thead><tr><th>Название</th><th>«Скачать»</th><th>Другие ссылки</th></tr></thead><tbody id="list"></tbody></table><p id="empty"></p></section>
-<p>«Скачать» означает нажатие кнопки. Завершение загрузки на внешнем сайте не видно. Другие ссылки ведут на сайт программы или в веб-версию.</p>
-<p>Браузеры считаются приблизительно по случайному коду в локальном хранилище, который обновляется каждый месяц. Новый визит начинается при открытии после 30 минут бездействия или в новый день. Блокировщики могут занижать показатели.</p>
 </main><script>
 const $=id=>document.getElementById(id), labels=['Браузеры ≈','Визиты','Просмотры','Клики «Скачать»','Другие ссылки'],keys=['users','visit','view','download','link']
 let data,day='',seq=0
@@ -64,14 +123,16 @@ $('login').onsubmit=async e=>{
   auth='Basic '+btoa($('user').value.trim()+':'+$('pass').value)
   $('pass').value=''
   await load()
- }catch{ $('error').textContent='Проверь логин и пароль.' }
+ }
+catch{ $('error').textContent='Проверь логин и пароль.' }
  finally{ $('submit').disabled=false }
 }
 $('logout').onclick=()=>{auth='';location.reload()}
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 async function load(m='',d=''){
  const id=++seq;$('status').textContent='Обновление…'
- try{const res=await fetch('https://apphub-stats.danvox123hyu.workers.dev/data?m='+encodeURIComponent(m),{headers:{Authorization:auth},credentials:'omit',cache:'no-store',redirect:'error'});if(res.status===401){auth='';$('error').textContent='Неверный логин или пароль.';$('report').hidden=true;$('login').hidden=false;return}if(!res.ok)throw Error();const v=await res.json();if(id!==seq)return;$('login').hidden=true;$('report').hidden=false;data=v;day=d==='now'?v.today:d;$('month').value=v.month;$('month').max=v.today.slice(0,7);$('status').textContent='';draw()}catch{$('error').textContent='Не удалось подключиться к серверу.';$('status').textContent='Не удалось обновить отчёт. Перезагрузи страницу.'}
+ try{const res=await fetch('https://apphub-stats.danvox123hyu.workers.dev/data?m='+encodeURIComponent(m),{headers:{Authorization:auth},credentials:'omit',cache:'no-store',redirect:'error'});if(res.status===401){auth='';$('error').textContent='Неверный логин или пароль.';$('report').hidden=true;$('login').hidden=false;return}
+if(!res.ok)throw Error();const v=await res.json();if(id!==seq)return;$('login').hidden=true;$('report').hidden=false;data=v;day=d==='now'?v.today:d;$('month').value=v.month;$('month').max=v.today.slice(0,7);$('status').textContent='';draw()}catch{$('error').textContent='Не удалось подключиться к серверу.';$('status').textContent='Не удалось обновить отчёт. Перезагрузи страницу.'}
 }
 $('month').onchange=()=>load($('month').value);$('now').onclick=()=>load('','now');$('all').onclick=()=>load($('month').value);$('refresh').onclick=()=>load($('month').value,day);$('metric').onchange=$('search').oninput=draw;
 </script></html>
