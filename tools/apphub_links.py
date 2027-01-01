@@ -126,6 +126,7 @@ with cf.ThreadPoolExecutor(6) as pool:
             report.append(f'- Проверь релиз {name} ({err})')
     links=re.findall(r'link:\s*"(https://[^"]+)"',catalog)
     if not links: raise ValueError('empty catalog')
+    if len(links)!=len(re.findall(r'link:\s*"https://',original)): raise ValueError('catalog size changed')
     report.append(f'### Проверено ссылок — {len(links)}')
     names={url:name for name,url in addresses.items()}
     report.append('Отказ в доступе (403) может быть ограничением для роботов. Проверь такие ссылки в браузере.')
