@@ -8,6 +8,7 @@ on:
 permissions:
   contents: write
   pages: write
+  id-token: write
 concurrency: apphub-links
 jobs:
   links:
@@ -15,9 +16,11 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
-      - name: Check catalog and refresh verified downloads
+      - id: check
+        name: Check catalog and refresh verified downloads
         run: python3 tools/apphub_links.py
-      - name: Publish verified updates
+      - id: publish
+        name: Publish verified updates
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -27,5 +30,41 @@ jobs:
             git add -- index.html
             git commit -m "Update verified AppHub download links"
             git push origin HEAD:main
+            touch pushed.ok
             gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
           fi
+      - name: Save dashboard report
+        if: always()
+        env:
+          CHECK: ${{ steps.check.outcome }}
+          PUBLISH: ${{ steps.publish.outcome }}
+        run: |
+          python3 - <<'PY'
+          import json, os, time
+          from pathlib import Path
+          from urllib.request import Request, urlopen
+          from urllib.parse import quote
+          target='https://apphub-stats.danvox123hyu.workers.dev/checks'
+          url=os.environ['ACTIONS_ID_TOKEN_REQUEST_URL']+'&audience='+quote(target,safe='')
+          req=Request(url,headers={'Authorization':'Bearer '+os.environ['ACTIONS_ID_TOKEN_REQUEST_TOKEN']})
+          token=json.load(urlopen(req, timeout=15))['value']
+          state='ok'
+          if os.environ['CHECK']!='success': state='failed'
+          elif os.environ['PUBLISH']!='success':
+              state='build_failed' if Path('pushed.ok').exists() else 'publish_failed'
+          items=json.loads(Path('checks.json').read_text()) if state!='failed' else []
+          if state=='publish_failed':
+              for row in items:
+                  if row['url']!=row['old']:
+                      row.update(candidate=row['url'],url=row['old'],reason='publish_failed',error='')
+          payload=json.dumps(dict(items=items,state=state),ensure_ascii=False).encode()
+          for attempt in range(3):
+              try:
+                  request=Request(target,data=payload,headers={'Authorization':'Bearer '+token,'Content-Type':'application/json'})
+                  with urlopen(request,timeout=15) as result:
+                      print('Dashboard report saved',result.status,len(items))
+                  break
+              except Exception:
+                  if attempt==2: raise
+                  time.sleep(3)
+          PY
