@@ -1,4 +1,55 @@
-function initAppHubSearch(main, filterBar, catalog) {
+function initAppHubSearch(main, filterBar, catalog, track) {
+  const input = document.getElementById('searchInput');
+  const suggest = document.getElementById('suggestApp');
+  const note = document.getElementById('queryNote');
+  const missed = new Set(), sent = new Set(), pending = new Set();
+  let timer, active = '';
+  function cleanQuery(value) {
+    if(typeof value!=='string') return '';
+    const text=value.trim().replace(/\s+/g,' ');
+    if(text.length<2 || text.length>50 || text.split(' ').length>6) return '';
+    if(!/^[a-zа-яё0-9][a-zа-яё0-9 +#-]*$/i.test(text) || !/[a-zа-яё]/i.test(text)) return '';
+    if((text.match(/\d/g)||[]).length>4 || /парол|password|token|секрет|логин|почт|телефон|https?|www|secret|ключ/i.test(text)) return '';
+    if(/[a-zа-яё0-9]{20,}/i.test(text)) return '';
+    return text.toLowerCase();
+  }
+  function showSuggestion() {
+    suggest.hidden = !active;
+    if (!active) { note.textContent = ''; return; }
+    suggest.disabled = sent.has(active) || pending.has(active);
+    suggest.textContent = sent.has(active) ? 'Предложение отправлено' :
+      pending.has(active) ? 'Отправляем…' : 'Предложить добавить «' + input.value.trim() + '»';
+    note.textContent = 'Запросы без результатов учитываются в статистике. Не вводи личные данные.';
+  }
+  async function logMiss(query) {
+    if (missed.has(query)) return;
+    missed.add(query);
+    const result = await track({kind:'miss',query});
+    if (!result?.ok) missed.delete(query);
+  }
+  function updateMiss(empty) {
+    clearTimeout(timer);
+    active = empty ? cleanQuery(input.value) : '';
+    showSuggestion();
+    if (!active || active.length < 3 || input.matches(':disabled')) return;
+    const query = active;
+    timer = setTimeout(() => {
+      if (query === active && !document.hidden) logMiss(query);
+    }, 2000);
+  }
+  suggest.addEventListener('click', async () => {
+    const query = active;
+    if (!query || sent.has(query) || pending.has(query)) return;
+    pending.add(query);
+    showSuggestion();
+    const response = await track({kind:'suggest',query});
+    pending.delete(query);
+    if (response?.ok) sent.add(query);
+    if (active !== query) return;
+    showSuggestion();
+    if (!response?.ok) note.textContent = 'Не удалось отправить. Попробуй ещё раз.';
+  });
+
   /* ── Фильтрация по категории ── */
   filterBar.addEventListener('click', e => {
     const btn = e.target.closest('.filter-btn');
@@ -118,6 +169,7 @@ function initAppHubSearch(main, filterBar, catalog) {
     ordered.sort((a,b)=>b.score-a.score).forEach(({section},i)=>{
       if(main.children[i]!==section) main.insertBefore(section,main.children[i]);
     });
+    updateMiss(!count && !!q);
     document.getElementById('noResults').classList.toggle('visible',!count && !!q);
   }
   document.getElementById('searchInput').addEventListener('input',function(){

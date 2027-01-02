@@ -97,6 +97,15 @@ header small{display:none}
  #history summary::after{grid-column:3;grid-row:1}
  #history input[type=search]{width:100%}
 }
+#queries th:first-child{width:40%}
+#queries td{overflow-wrap:anywhere}
+#queries td:nth-child(3){color:var(--mint);font-weight:700}
+@media(max-width:600px){
+ #queries th:first-child{width:29%}
+ #queries th,#queries td{font-size:11px;padding:10px 2px}
+ #queries th{overflow-wrap:anywhere}
+ #tabs button{padding:9px 10px;font-size:13px}
+}
 </style>
 <form id="login" method="post">
 <strong>App<span>Hub</span></strong>
@@ -108,7 +117,7 @@ header small{display:none}
 </form>
 <main id="report" hidden>
 <header><strong>App<span>Hub</span> <small>Статистика</small></strong><button id="logout">Выйти</button></header>
-<nav id="tabs"><button class="on" id="trafficTab">Посещаемость</button><button id="checksTab">Проверка ссылок</button></nav>
+<nav id="tabs"><button class="on" id="trafficTab">Посещаемость</button><button id="checksTab">Проверка ссылок</button><button id="queriesTab">Поиск и предложения</button></nav>
 <div id="traffic">
 <h1 id="period">Загрузка…</h1>
 <nav><input aria-label="Месяц" type="month" id="month"><div><button id="now">Сегодня</button> <button id="all">Весь месяц</button> <button id="refresh" aria-label="Обновить">↻</button></div></nav><p id="status"></p>
@@ -129,6 +138,21 @@ header small{display:none}
 <div class="row"><h2 id="found">Ссылки</h2><input type="search" id="linkQuery" placeholder="Программа или домен" aria-label="Поиск по ссылкам"></div>
 <div id="entries"></div>
 </section>
+</div>
+<div id="queries" hidden>
+  <div class="row"><h1>Поиск и предложения</h1>
+    <div><input id="queryMonth" type="month" aria-label="Месяц поиска"> <button id="reloadQueries">Обновить</button></div>
+  </div>
+  <section>
+    <div class="row"><h2>Чего не нашли</h2>
+      <select id="queryFilter" aria-label="Тип запроса">
+        <option value="all">Все запросы</option><option value="suggestions">Предложения</option><option value="misses">Без результатов</option>
+      </select>
+    </div>
+    <p>Пустые поиски учитываются через 2 секунды. Предложения считаются отдельно по нажатию кнопки.</p>
+    <table><thead><tr><th>Название</th><th>Не нашли</th><th>Предложили</th><th>Последний раз</th></tr></thead><tbody id="queryList"></tbody></table>
+    <p id="queryMsg" role="status"></p>
+  </section>
 </div>
 </main><script>
 const $=id=>document.getElementById(id), labels=['Браузеры ≈','Визиты','Просмотры','Клики «Скачать»','Другие ссылки'],keys=['users','visit','view','download','link']
@@ -254,7 +278,48 @@ async function openChecks(reload=false){
   showLinks()
  }catch{if(seq===generation)$('checksMsg').textContent='Отчёт не загрузился. Нажми «Обновить».'}
 }
+let queryRows=[],querySeq=0
+function drawQueries(){
+ const field=$('queryFilter').value
+ const matches=queryRows.filter(r=>field==='all'||r[field]>0)
+ if(field!=='all')matches.sort((a,b)=>b[field]-a[field])
+ $('queryList').replaceChildren()
+ for(const r of matches){
+  const tr=$('queryList').insertRow()
+  for(const s of [r.term,r.misses,r.suggestions,r.last.slice(5).split('-').reverse().join('.')])tr.insertCell().textContent=s
+ }
+ $('queryMsg').textContent=matches.length?(queryRows.length===500?'Показано до 500 самых частых запросов.':''):'За выбранный месяц таких запросов пока нет.'
+}
+async function loadQueries(){
+ const id=++querySeq
+ $('queryList').replaceChildren()
+ $('queryMsg').textContent='Загрузка…'
+ try{
+  const res=await fetch('https://apphub-stats.danvox123hyu.workers.dev/searches?m='+encodeURIComponent($('queryMonth').value),{headers:{Authorization:auth},credentials:'omit',cache:'no-store',redirect:'error'})
+  if(res.status===401){auth='';$('report').hidden=true;$('login').hidden=false;return}
+  if(!res.ok)throw Error()
+  const v=await res.json()
+  if(id!==querySeq)return
+  $('queryMonth').value=v.month
+  queryRows=v.rows
+  drawQueries()
+ }catch{if(id===querySeq)$('queryMsg').textContent='Не удалось загрузить запросы. Нажми «Обновить».'}
+}
+$('queryMonth').onchange=$('reloadQueries').onclick=loadQueries
+$('queryFilter').onchange=drawQueries
+$('queriesTab').onclick=()=>{
+ $('traffic').hidden=$('history').hidden=true
+ $('queries').hidden=false
+ $('trafficTab').classList.remove('on')
+ $('checksTab').classList.remove('on')
+ $('queriesTab').classList.add('on')
+ $('queryMonth').max=data.today.slice(0,7)
+ if(!$('queryMonth').value)$('queryMonth').value=data.month
+ return loadQueries()
+}
 function switchTab(checks){
+ $('queries').hidden=true
+ $('queriesTab').classList.remove('on')
  $('history').hidden=!checks;$('traffic').hidden=checks
  $('trafficTab').classList.toggle('on',!checks);$('checksTab').classList.toggle('on',checks)
  if(checks&&!runs.length)openChecks(true)

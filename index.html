@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>AppHub — Быстрый доступ к программам</title>
-  <link rel="icon" href="previeww.png" type="image/x-icon">
+  <link rel="icon" href="favicon.ico" type="image/x-icon">
 
   <!-- Open Graph -->
   <meta property="og:title" content="AppHub — Быстрый доступ к программам">
@@ -14,8 +14,15 @@
   <meta property="og:type" content="website">
   <meta name="twitter:card" content="summary_large_image">
 
-  <!-- Telegram Mini App SDK (безвреден вне TG) -->
-  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <!-- В обычном браузере каталог не зависит от SDK Telegram. -->
+  <script>
+    if (/(?:^|[?#&])tgWebApp(?:Version|Data|Platform)=/.test(location.hash + location.search)) {
+      const sdk = document.createElement('script');
+      sdk.src = 'https://telegram.org/js/telegram-web-app.js';
+      sdk.onload = () => window.dispatchEvent(new Event('apphub-telegram'));
+      document.head.appendChild(sdk);
+    }
+  </script>
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -89,12 +96,9 @@
       background: radial-gradient(ellipse 70% 60% at 50% 30%, rgba(91,110,255,.16) 0%, transparent 70%);
       pointer-events: none;
     }
-    .badge {
-      display: inline-flex; align-items: center; gap: 5px;
-      background: rgba(91,110,255,.12); border: 1px solid rgba(91,110,255,.3);
-      color: #a0aaff; font-size: .74rem; font-weight: 600;
-      padding: .28rem .9rem; border-radius: 999px; letter-spacing: .04em;
-      margin-bottom: 1.2rem; text-transform: uppercase;
+    .last-check {
+      min-height: 1.25rem; margin-bottom: .85rem;
+      color: #a4acc0; font-size: .8rem; line-height: 1.55;
     }
     .hero h1 {
       font-family: 'Syne', sans-serif;
@@ -234,6 +238,19 @@
       text-align: center; color: var(--muted);
       font-size: .8rem; padding: 1.5rem 1rem 2.5rem;
     }
+    #suggestApp, #toTop {
+      font: 600 .85rem Manrope, sans-serif; color: var(--text); cursor: pointer;
+      background: var(--card); border: 1px solid var(--border); border-radius: 999px;
+    }
+    #suggestApp { margin: 16px 0 10px; padding: 10px 18px; max-width: 100%; overflow-wrap: anywhere; }
+    #suggestApp:disabled { cursor: default; color: var(--accent2); }
+    #suggestApp:hover, #toTop:hover { border-color: var(--accent); }
+    #queryNote { font-size: .76rem; color: #a4acc0; }
+    #toTop {
+      position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+      width: 44px; height: 44px; z-index: 80; font-size: 22px;
+    }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
   </style>
 </head>
 <body>
@@ -247,7 +264,7 @@
 </header>
 
 <div class="hero">
-  <div class="badge">🚀 Быстрый доступ</div>
+  <div class="last-check" id="lastCheck"></div>
   <h1>Все нужные<br>программы <em>в одном месте</em></h1>
   <p>Подборка проверенного софта. Загрузки в два клика!</p>
 </div>
@@ -262,8 +279,12 @@
 
 <div class="no-results" id="noResults">
   <h3>Ничего не найдено</h3>
-  <p>Попробуй другой запрос</p>
+  <p>Попробуй другое название</p>
+  <button type="button" id="suggestApp" hidden>Предложить программу</button>
+  <p id="queryNote" role="status"></p>
 </div>
+
+<button id="toTop" type="button" hidden aria-label="Наверх" title="Наверх">↑</button>
 
 <footer>
   <p>Все программы загружаются из официальных источников&nbsp;
@@ -272,15 +293,19 @@
   </p>
 </footer>
 
-<script src="./search.js"></script>
+<script src="./search.js?v=2"></script>
 <script>
 /* ── Telegram Mini App init ── */
-const isTG = !!(window.Telegram && window.Telegram.WebApp);
-if (isTG) {
-  const tg = window.Telegram.WebApp;
+let isTG = false;
+function initTelegram() {
+  const tg = window.Telegram?.WebApp;
+  if (!tg || isTG) return;
+  isTG = true;
   tg.ready();
   tg.expand();
 }
+window.addEventListener('apphub-telegram', initTelegram, { once: true });
+initTelegram();
 
 // Агрегированная статистика AppHub. Ошибки счётчика не мешают открытию ссылок.
 function trackAppHub(event) {
@@ -300,13 +325,30 @@ function trackAppHub(event) {
         event.visit = state.day !== day || now - state.last >= 1800000;
       } catch {}
     }
-    fetch('https://apphub-stats.danvox123hyu.workers.dev/event', {
+    return fetch('https://apphub-stats.danvox123hyu.workers.dev/event', {
       method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer',
       body: JSON.stringify(event), keepalive: true
     }).catch(() => {});
   } catch {}
 }
-trackAppHub({ kind: 'view' });
+trackAppHub({ kind: 'view' })?.then(async response => {
+  if (!response?.ok || response.status === 204) return;
+  const { checked } = await response.json();
+  if (!checked) return;
+  const date = new Date(checked);
+  const label = document.getElementById('lastCheck');
+  const options = { day: 'numeric', month: 'long', timeZone: 'Europe/Moscow' };
+  if (date.getUTCFullYear() !== new Date().getUTCFullYear()) options.year = 'numeric';
+  label.textContent = 'Проверка ссылок · ' + date.toLocaleDateString('ru-RU', options);
+}).catch(() => {});
+
+const toTop = document.getElementById('toTop');
+function updateTopButton() {
+  toTop.hidden = window.scrollY < window.innerHeight * 1.5;
+}
+window.addEventListener('scroll', updateTopButton, { passive: true });
+updateTopButton();
+toTop.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'instant' }));
 
 function openLink(url) {
   if (isTG) {
@@ -352,8 +394,8 @@ const APPS_DATA = [
       { name: "Яндекс Музыка",    icon: ic("yandeks_muzyka.png"),   desc: "Десктопное приложение Яндекс Музыки с офлайн-режимом и синхронизацией плейлистов.", link: "https://music.yandex.ru/download/?autodownload=1", label: "Скачать" },
       { name: "Яндекс Музыка RS", icon: ic("Яндекс Музыка RS.png"), desc: "Облегчённый неофициальный клиент Яндекс Музыки для Windows, Linux и Android. На Windows потребляет около 60 МБ оперативной памяти. Есть поиск, подкасты, тексты песен и эквалайзер.", link: "https://github.com/SpolzerMod/yamusic-rs/releases/latest", label: "Скачать" },
       { name: "SpotX",             icon: ic("spotx.png"),            desc: "Патчер Spotify: блокирует рекламу, снимает ограничения бесплатного аккаунта.", link: "https://github.com/SpotX-Official/SpotX/releases", label: "На сайт" },
-      { name: "Dotify",            icon: ic("dotify.png"), desc: "Бесплатный музыкальный плеер с поддержкой YouTube Music, Spotify, Яндекс Музыки и SoundCloud в одном интерфейсе. Без подписок и ограничений.", link: "https://dotify.fun/", label: "На сайт" },
-      { name: "Jellyfin",          icon: ic("jellyfin.png"),         desc: "Бесплатный медиасервер с открытым исходным кодом — альтернатива Plex без подписок и слежки. Стримь фильмы, сериалы и музыку на любые устройства.", link: "https://repo.jellyfin.org/?path=/server/windows/latest-stable", label: "На сайт" },
+      { name: "Dotify",            icon: ic("mini/dotify.webp"), desc: "Бесплатный музыкальный плеер с поддержкой YouTube Music, Spotify, Яндекс Музыки и SoundCloud в одном интерфейсе. Без подписок и ограничений.", link: "https://dotify.fun/", label: "На сайт" },
+      { name: "Jellyfin",          icon: ic("mini/jellyfin.webp"),         desc: "Бесплатный медиасервер с открытым исходным кодом — альтернатива Plex без подписок и слежки. Стримь фильмы, сериалы и музыку на любые устройства.", link: "https://repo.jellyfin.org/?path=/server/windows/latest-stable", label: "На сайт" },
       { name: "PulseSync",         icon: ic("pulsesync.png"),        desc: "Мод для Яндекс Музыки: кастомные темы, расширенные Discord Rich Presence, дополнительные плагины и убранные ограничения интерфейса.", link: "https://github.com/pulsesync-llc/pulsesync-client/releases", label: "На сайт" },
     ]
   },
@@ -368,7 +410,7 @@ const APPS_DATA = [
       { name: "Notepad++",                  icon: ic("notepad.png"),                     desc: "Мощный текстовый редактор с подсветкой синтаксиса для сотни языков программирования.", link: "https://notepad-plus-plus.org/downloads/", label: "На сайт" },
       { name: "Mem Reduct",                 icon: ic("mem_reduct.jpg"),                  desc: "Лёгкая утилита для мониторинга и очистки оперативной памяти в реальном времени.", link: "https://github.com/henrypp/memreduct/releases", label: "На сайт" },
       { name: "DroidCam",                   icon: ic("droidcam.png"),                    desc: "Превращает смартфон в веб-камеру или микрофон для ПК. Подключение по Wi-Fi или USB.", link: "https://droidcam.app/windows/#step1", label: "На сайт" },
-      { name: "MakuTweaker",               icon: ic("makutweaker.png"),                 desc: "Твикер Windows от Adderly.Top для тонкой настройки системы и оптимизации производительности.", link: "https://adderly.top/makutweaker", label: "На сайт" },
+      { name: "MakuTweaker",               icon: ic("mini/makutweaker.webp"),                 desc: "Твикер Windows от Adderly.Top для тонкой настройки системы и оптимизации производительности.", link: "https://adderly.top/makutweaker", label: "На сайт" },
       { name: "TwitchLink",                 icon: ic("twitchlink.png"),                  desc: "Программа для скачивания стримов, клипов и VOD с Twitch. Поддерживает выбор качества и временных меток.", link: "https://github.com/devhotteok/TwitchLink/releases/download/3.5.7/TwitchLinkSetup-3.5.7.exe", label: "Скачать" },
       { name: "ytDownloader",               icon: ic("ytdownloader.png"),                desc: "Кроссплатформенный загрузчик видео и аудио с YouTube, TikTok, Twitter, Instagram и сотен других сайтов на движке yt-dlp. Открытый код, без рекламы и трекеров, есть встроенный компрессор видео.", link: "https://github.com/aandrew-me/ytDownloader/releases/latest/download/YTDownloader_Win.exe", label: "Скачать" },
       { name: "YouTube Downloader (Adderly)",icon: ic("youtube_downloader_adderly.png"), desc: "Загрузчик видео с YouTube от Adderly.Top на основе yt-dlp с приятным GUI и предпросмотром ролика перед скачиванием. Требуется .NET Core 8.0.", link: "https://www.mediafire.com/file/kyytpr48x3ltrcg/YouTubeDownloader.Setup.exe/file", label: "Скачать" },
@@ -377,8 +419,8 @@ const APPS_DATA = [
       { name: "UltraISO",                   icon: ic("ultraiso.jpg"),                    desc: "Редактор и монтировщик ISO-образов. Создание, редактирование и запись образов дисков на флешку или CD/DVD.", link: "https://mega.nz/file/Qn0REb5S#D5Ga6rzlf-kNHRHKfWAZklVngXS0qIMywNAe8ljZ6G8", label: "Скачать" },
       { name: "OP AutoClicker",             icon: ic("op_autoclicker.jpg"),              desc: "Простой автокликер мыши с настройкой интервала, количества кликов и горячих клавиш запуска.", link: "https://mega.nz/file/VjUBDLxK#y031_aXBYH81NQttSVn-m7Mvb-GHaLdHbS6UwkP1yPY", label: "Скачать" },
       { name: "Tele2Drive", icon: ic("Tele2Drive.png"), desc: "Виртуальный диск для Windows, который хранит файлы в Telegram. Появляется в Проводнике как обычный накопитель: файлы можно копировать, перемещать и открывать.", link: "https://github.com/dimzfrantic/Tele2Drive/releases/latest", label: "Скачать", warn: "Бета-версия, нестабильная работа" },
-      { name: "Blur Auto Clicker", icon: ic("Blur Auto Clicker.ico"), desc: "Автокликер для мыши и клавиатуры со скоростью до 500 кликов в секунду. Поддерживает горячие клавиши, случайную скорость и клики в выбранной точке экрана.", link: "https://github.com/Blur009/Blur-AutoClicker/releases/latest", label: "Скачать" },
-      { name: "HallJoy", icon: ic("HallJoy.ico"), desc: "Программа для аналоговых магнитных клавиатур: позволяет настроить клавиши так, чтобы они имитировали стики, кнопки и триггеры геймпада. Есть настройка чувствительности и профили.", link: "https://github.com/PashOK7/HallJoy/releases/latest", label: "Скачать", warn: "Лично не проверял" },
+      { name: "Blur Auto Clicker", icon: ic("mini/Blur Auto Clicker.webp"), desc: "Автокликер для мыши и клавиатуры со скоростью до 500 кликов в секунду. Поддерживает горячие клавиши, случайную скорость и клики в выбранной точке экрана.", link: "https://github.com/Blur009/Blur-AutoClicker/releases/latest", label: "Скачать" },
+      { name: "HallJoy", icon: ic("mini/HallJoy.webp"), desc: "Программа для аналоговых магнитных клавиатур: позволяет настроить клавиши так, чтобы они имитировали стики, кнопки и триггеры геймпада. Есть настройка чувствительности и профили.", link: "https://github.com/PashOK7/HallJoy/releases/latest", label: "Скачать", warn: "Лично не проверял" },
       { name: "MCHOSE HUB", icon: ic("MCHOSE HUB.webp"), desc: "Фирменная программа MCHOSE для настройки совместимых мышей, клавиатур и гарнитур: кнопки, DPI, макросы, подсветка и другие параметры.", link: "https://cdn.mchose.com.cn/MCHOSE_HUB_installer.zip", label: "Скачать" },
       { name: "uBlock Origin",              icon: ic("ublock_origin.png"),               desc: "Лучший блокировщик рекламы и трекеров для браузера. ⚠️️ Совместим только с Firefox и Opera.", link: "https://addons.mozilla.org/ru/firefox/addon/ublock-origin/", label: "На сайт" },
       { name: "Soundpad",                   icon: ic("soundpad.png"),                    desc: "Воспроизводи звуки через микрофон во время игры или звонка. Отличный саундборд для Discord и стримов.", link: "https://www.leppsoft.com/soundpad/en/download/", label: "На сайт" },
@@ -393,14 +435,14 @@ const APPS_DATA = [
       { name: "Recuva",                     icon: ic("recuva.png"),                      desc: "Программа для восстановления удалённых файлов: фотографии, документы, видео с жёстких дисков, флешек и карт памяти. Поддерживает глубокое сканирование.", link: "https://recuva.su/download", label: "На сайт" },
       { name: "Reg Organizer",              icon: ic("reg_organizer.png"),               desc: "Мощный инструмент для чистки и оптимизации реестра Windows: удаление мусорных записей, просмотр и редактирование реестра, история изменений и откат.", link: "https://apps.microsoft.com/detail/xp891whfxmjxk2", label: "На сайт" },
       { name: "Microsoft Office 2022",      icon: ic("microsoft_office.png"),            desc: "Пакет офисных приложений: Word, Excel, PowerPoint, Outlook и другие. ⚠️️ При установке выбери нужные приложения из списка и обязательно сними галочку с рекламы.", link: "https://mega.nz/file/t38AVCyT#C88Vypdj7tKmjv6BUlm_tXSCPtxa1J4ISuSKZY1FIbA", label: "Скачать" },
-      { name: "Partition Master",           icon: ic("partition_master.png"),            desc: "Мощный инструмент для управления разделами диска: изменение размера, объединение, перенос ОС на SSD и клонирование дисков без потери данных.", link: "https://mega.nz/file/liUVEAZB#5FXfpAnSqRakyVgex2pyDrQfrh-eSXIu3zEdwx1CTZQ", label: "Скачать" },
-      { name: "Резалка 512×512",            icon: ic("pythonlogo.png"),                                desc: "Python-скрипт для нарезки изображений под размер стикеров Telegram (512×512). Минималистичный инструмент без лишнего — закинул фото, получил готовые стикеры.", link: "https://github.com/gniloe-kapito/rezalka-512x512", label: "На сайт" },
-      { name: "HDR to SDR",                 icon: ic("pythonlogo.png"),                                desc: "Python-конвертер HDR-видео в SDR. Пригодится при монтаже или публикации на платформах без поддержки HDR. Работа может быть нестабильной.", link: "https://github.com/gniloe-kapito/HDR_TO_SDR", label: "На сайт", warn: "Нестабильная работа" },
-            { name: "FFmpeg",           icon: ic("ffmpeg.png"),            desc: "Готовые сборки FFmpeg для Windows: кодирование, конвертация и обработка видео/аудио через консоль.", link: "https://www.gyan.dev/ffmpeg/builds/ffmpeg-git-essentials.7z", label: "Скачать" },
-      { name: "Obsidian",              icon: ic("obsidian.png"),              desc: "Мощный менеджер заметок на Markdown с графовыми связями между ними. Сотни плагинов, хранение локально в текстовых файлах.", link: "https://obsidian.md/download", label: "Скачать" },
+      { name: "Partition Master",           icon: ic("mini/partition_master.webp"),            desc: "Мощный инструмент для управления разделами диска: изменение размера, объединение, перенос ОС на SSD и клонирование дисков без потери данных.", link: "https://mega.nz/file/liUVEAZB#5FXfpAnSqRakyVgex2pyDrQfrh-eSXIu3zEdwx1CTZQ", label: "Скачать" },
+      { name: "Резалка 512×512",            icon: ic("mini/pythonlogo.webp"),                                desc: "Python-скрипт для нарезки изображений под размер стикеров Telegram (512×512). Минималистичный инструмент без лишнего — закинул фото, получил готовые стикеры.", link: "https://github.com/gniloe-kapito/rezalka-512x512", label: "На сайт" },
+      { name: "HDR to SDR",                 icon: ic("mini/pythonlogo.webp"),                                desc: "Python-конвертер HDR-видео в SDR. Пригодится при монтаже или публикации на платформах без поддержки HDR. Работа может быть нестабильной.", link: "https://github.com/gniloe-kapito/HDR_TO_SDR", label: "На сайт", warn: "Нестабильная работа" },
+            { name: "FFmpeg",           icon: ic("mini/ffmpeg.webp"),            desc: "Готовые сборки FFmpeg для Windows: кодирование, конвертация и обработка видео/аудио через консоль.", link: "https://www.gyan.dev/ffmpeg/builds/ffmpeg-git-essentials.7z", label: "Скачать" },
+      { name: "Obsidian",              icon: ic("mini/obsidian.webp"),              desc: "Мощный менеджер заметок на Markdown с графовыми связями между ними. Сотни плагинов, хранение локально в текстовых файлах.", link: "https://obsidian.md/download", label: "Скачать" },
 { name: "Process Lasso",         icon: ic("processlasso.png"),          desc: "Автоматическая оптимизация процессов: понижает приоритет фоновых задач, чтобы система не зависала при высокой нагрузке CPU.", link: "https://dl.bitsum.com/files/processlassosetup64.exe", label: "Скачать" },
 { name: "Czkawka",               icon: ic("czkawka.png"),               desc: "Молниеносный поиск дубликатов файлов на Rust: сравнивает по содержимому, а не по имени. Находит похожие картинки, пустые папки и битые файлы.", link: "https://github.com/qarmin/czkawka/releases/download/12.0.2/windows_krokiet_on_windows_skia_opengl.exe", label: "Скачать" },
-      { name: "FluentCleaner", icon: ic("fluentcleaner.ico"), desc: "Программа для очистки Windows от мусора: временные файлы, кэш браузеров, логи и остатки удалённых программ. Бесплатная альтернатива CCleaner с открытым кодом, есть портативная версия.", link: "https://github.com/builtbybel/FluentCleaner/releases/", label: "На сайт" },
+      { name: "FluentCleaner", icon: ic("mini/fluentcleaner.webp"), desc: "Программа для очистки Windows от мусора: временные файлы, кэш браузеров, логи и остатки удалённых программ. Бесплатная альтернатива CCleaner с открытым кодом, есть портативная версия.", link: "https://github.com/builtbybel/FluentCleaner/releases/", label: "На сайт" },
     ]
   },
   {
@@ -409,7 +451,7 @@ const APPS_DATA = [
       { name: "Upscayl",              icon: ic("upscayl.png"),                  desc: "ИИ-апскейлер изображений на нейросетях: увеличивает фото и арты в 2–4× без потери качества. Работает офлайн прямо на GPU.", link: "https://github.com/upscayl/upscayl/releases/latest", label: "На сайт" },
       { name: "digiKam",              icon: ic("digikam.png"),                  desc: "Профессиональный менеджер фотографий с открытым кодом: организация по тегам, геолокации и дате, встроенный RAW-редактор, пакетная обработка и экспорт.", link: "https://www.digikam.org/download/", label: "На сайт" },
       { name: "CapCut",               icon: ic("capcut.png"),                   desc: "Популярный видеоредактор от ByteDance с простым монтажом, субтитрами, эффектами и ИИ-инструментами. Идеален для коротких роликов, Reels и TikTok.", link: "https://www.capcut.com/download-guidance", label: "На сайт" },
-      { name: "DaVinci Resolve Studio 20", icon: ic("davinci_resolve_studio_20.png"), desc: "Профессиональный видеоредактор с цветокоррекцией, VFX и аудиомикшером. Studio-версия с расширенными возможностями.", link: "https://d.rutor.info/download/998844", label: "Скачать", warn: "Файл не проверялся на вирусы — скачивай на свой страх и риск" },
+      { name: "DaVinci Resolve Studio 20", icon: ic("mini/davinci_resolve_studio_20.webp"), desc: "Профессиональный видеоредактор с цветокоррекцией, VFX и аудиомикшером. Studio-версия с расширенными возможностями.", link: "https://d.rutor.info/download/998844", label: "Скачать", warn: "Файл не проверялся на вирусы — скачивай на свой страх и риск" },
       { name: "FL Studio",            icon: ic("fl_studio.png"),                desc: "Профессиональная DAW для создания музыки, битов и сведения треков. Пожизненные бесплатные обновления.", link: "https://d.rutor.info/download/968837", label: "Скачать", warn: "Файл не проверялся на вирусы — скачивай на свой страх и риск" },
       { name: "Adobe Photoshop",      icon: ic("adobe_photoshop.png"),          desc: "Профессиональный редактор изображений. Ретушь, дизайн, работа со слоями и фильтрами.", link: "https://drive.google.com/file/d/1p0OKceLjJw8e_0VpDaTCXVJRaVY3PclY/view?usp=sharing", label: "Скачать" },
       { name: "Adobe Premiere Pro",   icon: ic("adobe_premiere_pro.png"),       desc: "Профессиональный видеоредактор от Adobe. Монтаж, цветокоррекция, многодорожечный звук и экспорт в любые форматы.", link: "https://d.rutor.info/download/1031838", label: "Скачать", warn: "Файл не проверялся на вирусы — скачивай на свой страх и риск" },
@@ -417,7 +459,7 @@ const APPS_DATA = [
       { name: "Adobe Audition",       icon: ic("adobe_audition.png"),           desc: "Профессиональный аудиоредактор: запись, монтаж, реставрация звука и сведение многодорожечных проектов.", link: "https://d.rutor.info/download/1031839", label: "Скачать", warn: "Файл не проверялся на вирусы — скачивай на свой страх и риск" },
       { name: "Adobe After Effects",  icon: ic("adobe_after_effects.png"),      desc: "Визуальные эффекты, моушн-дизайн и анимация. Стандарт индустрии для VFX и motion graphics.", link: "https://d.rutor.info/download/1008630", label: "Скачать", warn: "Файл не проверялся на вирусы — скачивай на свой страх и риск" },
       { name: "Shutter Encoder",   icon: ic("shutter_encoder.png"),  desc: "Бесплатный конвертер видео и аудио на базе FFmpeg с удобным интерфейсом: пресеты для соцсетей, изменение кодеков, разрешения и битрейта в пару кликов.", link: "https://www.shutterencoder.com/#downloads", label: "На сайт" },
-      { name: "PhotoCraft", icon: ic("PhotoCraft.png"), desc: "Небольшой редактор изображений с интерфейсом в стиле Photoshop. Есть Portable-версия: запускается без установки и подойдёт для обрезки и простой обработки фотографий.", link: "https://github.com/storytold/photocraft/releases/latest", label: "Скачать" },
+      { name: "PhotoCraft", icon: ic("mini/PhotoCraft.webp"), desc: "Небольшой редактор изображений с интерфейсом в стиле Photoshop. Есть Portable-версия: запускается без установки и подойдёт для обрезки и простой обработки фотографий.", link: "https://github.com/storytold/photocraft/releases/latest", label: "Скачать" },
     ]
   },
   {
@@ -447,7 +489,7 @@ const APPS_DATA = [
       { name: "Riot Games",                 icon: ic("riot_games.png"),              desc: "Лаунчер Riot для запуска League of Legends, Valorant, Teamfight Tactics и других игр студии.", link: "https://valorant.secure.dyn.riotcdn.net/channels/public/x/installer/current/live.live.eu.exe", label: "Скачать" },
       { name: "Prism Launcher",             icon: ic("prism_launcher.png"),          desc: "Продвинутый лаунчер Minecraft с поддержкой нескольких аккаунтов, модпаков и кастомных инстанций.", link: "https://github.com/PrismLauncher/PrismLauncher/releases/download/12.0.0/PrismLauncher-Windows-MSVC-Setup-12.0.0.exe", label: "Скачать" },
       { name: "UltiMC",                     icon: ic("ultimc.webp"),                 desc: "Лаунчер Minecraft без авторизации Mojang — позволяет играть на пиратском аккаунте с поддержкой модпаков.", link: "https://github.com/UltimMC/Launcher?tab=readme-ov-file", label: "На сайт", warn: "Файл не проверялся на вирусы — скачивай на свой страх и риск" },
-      { name: "Prism Launcher Cracked",     icon: ic("prism_launcher_cracked.png"),  desc: "Форк Prism Launcher с поддержкой пиратских аккаунтов Minecraft. Все функции оригинала + офлайн-режим.", link: "https://github.com/Diegiwg/PrismLauncher-Cracked/releases", label: "На сайт", warn: "Файл не проверялся на вирусы — скачивай на свой страх и риск" },
+      { name: "Prism Launcher Cracked",     icon: ic("mini/prism_launcher_cracked.webp"),  desc: "Форк Prism Launcher с поддержкой пиратских аккаунтов Minecraft. Все функции оригинала + офлайн-режим.", link: "https://github.com/Diegiwg/PrismLauncher-Cracked/releases", label: "На сайт", warn: "Файл не проверялся на вирусы — скачивай на свой страх и риск" },
       { name: "Cristalix",                  icon: ic("cristalix.png"),               desc: "Лаунчер игрового сервера Cristalix — популярная Minecraft-платформа с уникальными мини-играми и режимами.", link: "https://cristalix.gg/content/launcher/new/CristalixLauncher-win10.exe", label: "Скачать" },
       { name: "Majestic RP",                icon: ic("majestic_rp.png"),              desc: "Официальный лаунчер крупнейшего GTA 5 RolePlay-проекта Majestic — свыше 100 000 игроков ежедневно. Требуется лицензионная копия GTA V Legacy.", link: "https://cdn.majestic-files.net/launcher/cis/MajesticLauncherSetup.exe", label: "Скачать" },
       { name: "GTA5RP",                     icon: ic("gta5rp.png"),                   desc: "Лаунчер популярного ролевого сервера GTA5RP на движке RAGE MP — десятки тысяч игроков онлайн. Требуется лицензионная копия GTA V.", link: "https://gta5rp.com/download", label: "На сайт" },
@@ -455,7 +497,7 @@ const APPS_DATA = [
       { name: "ExLoader",                   icon: ic("exloader.png"),                desc: "Единая библиотека игровых модификаций: читы, боты, нейросети и скины для CS2 и других игр — WH, триггер-бот, аим, скинченджер. Всё бесплатно.", link: "https://data.exloader.net/ExLoader_Installer.exe", label: "Скачать", warn: "Файл не проверялся на вирусы — скачивай на свой страх и риск" },
       { name: "Umbrella",                   icon: ic("umbrella.png"),                desc: "Продвинутый игровой помощник для Dota 2 и Deadlock: доступ к 500+ скриптам — от анализа матчей до мап-хака, ESP и аимбота. Создай папку C:\\Umbrella и сохрани лаунчер туда.", link: "https://mega.nz/file/RyMAzJCZ#3RJ-pRk4EU_Vto9Ezaz3DSO1DqOTr8QQdEwv1-upK_s", label: "Скачать" },
       { name: "SAM (Ачивки Steam)",         icon: ic("sam_achivki_steam.png"),       desc: "Утилита для управления достижениями в Steam: разблокировка и блокировка ачивок для любой игры в библиотеке.", link: "https://github.com/gibbed/SteamAchievementManager/releases", label: "На сайт" },
-      { name: "Forza Horizon 5 (Online Fix)", icon: ic("forza_horizon_5.jpg"),       desc: "Гоночный симулятор открытого мира в Мексике. Версия с онлайн-фиксом для мультиплеера.", link: "https://d.rutor.info/download/1073448", label: "Скачать", warn: "Файл не проверялся на вирусы — скачивай на свой страх и риск" },
+      { name: "Forza Horizon 5 (Online Fix)", icon: ic("mini/forza_horizon_5.webp"),       desc: "Гоночный симулятор открытого мира в Мексике. Версия с онлайн-фиксом для мультиплеера.", link: "https://d.rutor.info/download/1073448", label: "Скачать", warn: "Файл не проверялся на вирусы — скачивай на свой страх и риск" },
       { name: "Forza Horizon 6 (Online Fix)", icon: ic("forza_horizon_6.png"),       desc: "Новая часть гоночного симулятора открытого мира. Версия с онлайн-фиксом для игры по сети без лицензии.", link: "https://d.rutor.info/download/1087061", label: "Скачать", warn: "Файл не проверялся на вирусы — скачивай на свой страх и риск" },
       { name: "MCA Selector",               icon: ic("mca_selector1.ico"),            desc: "Инструмент для редактирования мира Minecraft на уровне чанков: удаление, экспорт и фильтрация регионов карты.", link: "https://github.com/Querz/mcaselector/releases", label: "На сайт" },
       { name: "Cheat Engine",               icon: ic("cheat_engine.png"),            desc: "Мощный инструмент для редактирования памяти игр: поиск и изменение значений (здоровье, деньги, скорость) в однопользовательских играх.", link: "https://www.cheatengine.org/", label: "На сайт" },
@@ -465,7 +507,7 @@ const APPS_DATA = [
         { label: "Открыть веб-версию", link: "https://h6rd.github.io/Dota2PornFxWeb/" },
         { label: "Скачать программу", link: "https://github.com/dota2modmanager/dota2-mod-manager/releases/latest" }
       ] },
-      { name: "Dota 2 Minify", icon: ic("Dota 2 Minify.png"), desc: "Оптимизатор Dota 2 с настройкой визуальных эффектов. Позволяет упрощать или отключать отдельные эффекты и элементы игры, чтобы снизить нагрузку на компьютер.", link: "https://github.com/Egezenn/dota2-minify/releases/latest", label: "Скачать" },
+      { name: "Dota 2 Minify", icon: ic("mini/Dota 2 Minify.webp"), desc: "Оптимизатор Dota 2 с настройкой визуальных эффектов. Позволяет упрощать или отключать отдельные эффекты и элементы игры, чтобы снизить нагрузку на компьютер.", link: "https://github.com/Egezenn/dota2-minify/releases/latest", label: "Скачать" },
     ]
   },
   {
@@ -561,7 +603,7 @@ function buildUI() {
       card.className = 'card';
 
       const iconHTML = app.icon
-        ? `<img class="app-icon" src="${app.icon}" alt="${app.name}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><div class="app-icon-fallback" style="display:none">${app.name[0]}</div>`
+        ? `<img class="app-icon" loading="lazy" decoding="async" width="46" height="46" src="${app.icon}" alt="${app.name}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"><div class="app-icon-fallback" style="display:none">${app.name[0]}</div>`
         : `<div class="app-icon-fallback">${app.name[0]}</div>`;
 
       const warnHTML = app.warn ? `<span class="warn-badge">${ICON_WARN}${app.warn}</span>` : '';
@@ -599,7 +641,7 @@ function buildUI() {
     main.appendChild(section);
   });
 
-  initAppHubSearch(main, filterBar, APPS_DATA);
+  initAppHubSearch(main, filterBar, APPS_DATA, trackAppHub);
 }
 
 buildUI();
