@@ -888,6 +888,21 @@ function buildUI() {
       .replace(/([a-z])\1+/g,'$1').replace(/([^aeiou])e$/,'$1');
   }
   const words = s => s.toLowerCase().match(/[a-zа-яё0-9]+/g) || [];
+  // Дополнительное чтение латинских названий. Сохраняем и исходный вариант.
+  function readings(tokens) {
+    const keys=new Set();
+    for(const word of [...tokens,tokens.join('')]) {
+      keys.add(sound(word));
+      if(!/^[a-z]+$/.test(word)) continue;
+      const spoken=word.replace(/([aeiou])yu/g,'$1u').replace(/([a-z])a([a-z])e(?=s?$)/g,'$1ey$2')
+        .replace(/ai/g,'ey').replace(/ire/g,'ayr').replace(/io(?=[a-z])/g,'ayo')
+        .replace(/aw/g,'o').replace(/([a-z])a(?=[n])/g,'$1e').replace(/^a(?=ny)/,'e').replace(/ny$/,'ni');
+      keys.add(sound(spoken));
+      if(/^[a-z]a[a-z]e$/.test(word)) keys.add(sound(word.replace(/a([a-z])e$/,'i$1')));
+      if(word.length<=4 && word.endsWith('c')) keys.add(sound(word.slice(0,-1)+'s'));
+    }
+    return [...keys].filter(Boolean);
+  }
   function near(a,b) {
     const n = Math.min(a.length,b.length);
     const limit = n >= 8 ? 2 : 1;
@@ -908,7 +923,7 @@ function buildUI() {
     const cat = APPS_DATA.find(c=>c.id===section.dataset.cat);
     const items = Array.from(section.querySelectorAll('.card'), (card,i)=>{
       const app=cat.apps[i], name=app.name.toLowerCase(), tokens=words(name);
-      return {card,name,tokens,sounds:tokens.map(sound),desc:app.desc.toLowerCase()};
+      return {card,name,tokens,sounds:readings(tokens),desc:app.desc.toLowerCase()};
     });
     return {section,items};
   });
@@ -918,6 +933,7 @@ function buildUI() {
     if(item.tokens.join('').includes(q)) return 85;
     const terms=words(q).filter(t=>!['как','чем','для','на','и','в'].includes(t));
     if(!terms.length) return item.desc.includes(q)?10:0;
+    if(terms.join('').length>=3 && item.sounds.includes(sound(terms.join('')))) return 82;
     let score=80;
     for(const t of terms) {
       const key=sound(t);
@@ -936,9 +952,12 @@ function buildUI() {
       const alt=swap(q,from,to);
       if(alt!==q && /^[a-zа-яё0-9 ]+$/.test(alt)) variants.push(alt);
     }
+    const spokenKey=/^[а-яё ]{3,}$/.test(q) ? sound(q.replace(/ +/g,'')) : '';
+    const direct=spokenKey && groups.some(g=>g.items.some(i=>i.sounds.includes(spokenKey)));
     let count=0;
     const ordered=groups.map(({section,items})=>{
       const matches=items.map(item=>({card:item.card,score:q?Math.max(...variants.map(v=>rank(item,v))):1}));
+      if(direct) for(const hit of matches) if(hit.score<70) hit.score=0;
       matches.sort((a,b)=>b.score-a.score);
       for(const {card,score} of matches) {
         card.style.display=score?'':'none';
