@@ -114,7 +114,13 @@
       background: linear-gradient(90deg, var(--accent), var(--accent2));
       -webkit-background-clip: text; -webkit-text-fill-color: transparent;
     }
-    .hero p { color: var(--muted); font-size: .9rem; max-width: 520px; margin: 0 auto; }
+    .hero p { color: #959db5; font-size: .9rem; line-height: 1.5; margin: 0 auto; }
+    #linkCheck::before { content: '·'; margin: 0 .55em; }
+    #linkCheck time { color: #b6bed4; white-space: nowrap; }
+    @media (max-width: 520px) {
+      #linkCheck:not([hidden]) { display: block; }
+      #linkCheck::before { content: none; }
+    }
 
     /* ─── FILTER BAR ─── */
     .filter-wrap {
@@ -269,7 +275,7 @@
 <div class="hero">
   <div class="badge">🚀 Быстрый доступ</div>
   <h1>Все нужные<br>программы <em>в одном месте</em></h1>
-  <p>Подборка проверенного софта. Загрузки в два клика!</p>
+  <p title="Ссылки проверяются ежедневно. Для части программ автоматически подбирается новая версия.">Автообновление ссылок<span id="linkCheck" hidden>Последняя проверка — <time></time></span></p>
 </div>
 
 <div class="filter-wrap">
@@ -334,7 +340,21 @@ function trackAppHub(event) {
     }).catch(() => {});
   } catch {}
 }
-trackAppHub({ kind: 'view' });
+trackAppHub({ kind: 'view' })?.then(async response => {
+  if (!response?.ok || response.status === 204) return;
+  const { checked } = await response.json();
+  if (!Number.isFinite(checked) || checked <= 0) return;
+  const date = new Date(checked);
+  const zone = { timeZone: 'Europe/Moscow' };
+  const year = new Intl.DateTimeFormat('ru-RU', { ...zone, year: 'numeric' });
+  const format = { ...zone, day: 'numeric', month: 'long' };
+  if (year.format(date) !== year.format(new Date())) format.year = 'numeric';
+  const label = document.getElementById('linkCheck');
+  const time = label.querySelector('time');
+  time.dateTime = date.toISOString();
+  time.textContent = date.toLocaleDateString('ru-RU', format);
+  label.hidden = false;
+}).catch(() => {});
 
 const toTop = document.getElementById('toTop');
 function updateTopButton() {
