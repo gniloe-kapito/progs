@@ -96,9 +96,12 @@
       background: radial-gradient(ellipse 70% 60% at 50% 30%, rgba(91,110,255,.16) 0%, transparent 70%);
       pointer-events: none;
     }
-    .last-check {
-      min-height: 1.25rem; margin-bottom: .85rem;
-      color: #a4acc0; font-size: .8rem; line-height: 1.55;
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      background: rgba(91,110,255,.12); border: 1px solid rgba(91,110,255,.3);
+      color: #a0aaff; font-size: .74rem; font-weight: 600;
+      padding: .28rem .9rem; border-radius: 999px; letter-spacing: .04em;
+      margin-bottom: 1.2rem; text-transform: uppercase;
     }
     .hero h1 {
       font-family: 'Syne', sans-serif;
@@ -264,7 +267,7 @@
 </header>
 
 <div class="hero">
-  <div class="last-check" id="lastCheck"></div>
+  <div class="badge">🚀 Быстрый доступ</div>
   <h1>Все нужные<br>программы <em>в одном месте</em></h1>
   <p>Подборка проверенного софта. Загрузки в два клика!</p>
 </div>
@@ -331,16 +334,7 @@ function trackAppHub(event) {
     }).catch(() => {});
   } catch {}
 }
-trackAppHub({ kind: 'view' })?.then(async response => {
-  if (!response?.ok || response.status === 204) return;
-  const { checked } = await response.json();
-  if (!checked) return;
-  const date = new Date(checked);
-  const label = document.getElementById('lastCheck');
-  const options = { day: 'numeric', month: 'long', timeZone: 'Europe/Moscow' };
-  if (date.getUTCFullYear() !== new Date().getUTCFullYear()) options.year = 'numeric';
-  label.textContent = 'Проверка ссылок · ' + date.toLocaleDateString('ru-RU', options);
-}).catch(() => {});
+trackAppHub({ kind: 'view' });
 
 const toTop = document.getElementById('toTop');
 function updateTopButton() {
